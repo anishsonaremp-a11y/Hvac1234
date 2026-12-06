@@ -46,6 +46,7 @@ export default function TimelineList({
   revealedCount,
   activeIndex,
   reducedMotion,
+  onSelectStep,
 }) {
   if (revealedCount === 0) {
     return (
@@ -71,16 +72,19 @@ export default function TimelineList({
         const isTeam = handler === 'Our team';
 
         return (
-          <li
-            key={step.step ?? index}
-            className={`relative flex gap-3.5 p-4 rounded-[var(--radius-card)] border bg-surface ${
-              reducedMotion ? '' : 'transition-all duration-300'
-            } ${
-              isCurrent
-                ? 'border-brand ring-2 ring-brand/15 shadow-sm'
-                : 'border-border'
-            }`}
-          >
+          <li key={step.step ?? index}>
+            <button
+              type="button"
+              onClick={() => onSelectStep?.(index)}
+              aria-current={isCurrent ? 'step' : undefined}
+              className={`w-full text-left relative flex gap-3.5 p-4 rounded-[var(--radius-card)] border bg-surface ${
+                reducedMotion ? '' : 'transition-all duration-300'
+              } ${
+                isCurrent
+                  ? 'border-brand ring-2 ring-brand/15 shadow-sm'
+                  : 'border-border hover:border-border-strong'
+              }`}
+            >
             <div
               className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
                 isCurrent
@@ -125,6 +129,7 @@ export default function TimelineList({
                 {step.detail}
               </p>
             </div>
+            </button>
           </li>
         );
       })}

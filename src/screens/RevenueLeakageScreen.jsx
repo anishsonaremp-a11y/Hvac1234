@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ResponsiveContainer,
@@ -10,9 +10,16 @@ import {
   Tooltip,
   Cell,
 } from 'recharts';
-import { ArrowRight, PhoneMissed, FileClock, CalendarX } from 'lucide-react';
+import {
+  ArrowRight,
+  ChevronDown,
+  PhoneMissed,
+  FileClock,
+  CalendarX,
+} from 'lucide-react';
 import {
   COMPANY,
+  CUSTOMER_SCENARIOS,
   LEAKAGE_CATEGORIES,
   LEAKAGE_CATEGORY_LABELS,
   getLeakageSummary,
@@ -47,9 +54,13 @@ export default function RevenueLeakageScreen() {
     document.title = `Revenue Leakage Summary — ${COMPANY.name}`;
   }, []);
 
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [expandedId, setExpandedId] = useState(null);
+
   const summary = getLeakageSummary();
-  const topOpportunities = getTopNeglectedOpportunities();
+  const topOpportunities = getTopNeglectedOpportunities(5, selectedCategory);
   const metrics = getOverallMetrics();
+  const scenarioIds = new Set(CUSTOMER_SCENARIOS.map((s) => s.id));
 
   const chartData = summary.categories.map((cat) => ({
     name: cat.label,
@@ -138,17 +149,40 @@ export default function RevenueLeakageScreen() {
 
         {/* Breakdown Cards */}
         <div className="bg-surface border border-border rounded-[var(--radius-card)] p-5 flex flex-col justify-between gap-3">
-          <h2 className="text-sm font-semibold text-ink">
-            Where revenue is leaking
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-ink">
+              Where revenue is leaking
+            </h2>
+            {selectedCategory !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('all')}
+                className="text-xs font-medium text-brand hover:underline"
+              >
+                Show all
+              </button>
+            )}
+          </div>
           <div className="space-y-3">
             {summary.categories.map((cat) => {
               const meta = CATEGORY_META[cat.key];
               const Icon = meta.icon;
+              const isSelected = selectedCategory === cat.key;
               return (
-                <div
+                <button
                   key={cat.key}
-                  className="p-3 rounded-lg bg-surface-subtle border border-border flex items-start justify-between gap-3"
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() =>
+                    setSelectedCategory((prev) =>
+                      prev === cat.key ? 'all' : cat.key
+                    )
+                  }
+                  className={`w-full text-left p-3 rounded-lg border flex items-start justify-between gap-3 transition-colors ${
+                    isSelected
+                      ? 'bg-brand-soft/60 border-brand ring-1 ring-brand/25'
+                      : 'bg-surface-subtle border-border hover:border-border-strong'
+                  }`}
                 >
                   <div className="flex items-start gap-2.5">
                     <div className={`p-1.5 rounded-md ${meta.badgeClass} shrink-0 mt-0.5`}>
@@ -166,10 +200,13 @@ export default function RevenueLeakageScreen() {
                   <span className="font-mono tabular-nums text-sm font-semibold text-ink shrink-0">
                     {formatCurrency(cat.amount)}
                   </span>
-                </div>
+                </button>
               );
             })}
           </div>
+          <p className="text-[11px] text-ink-subtle">
+            Click a category above to filter the neglected opportunities list.
+          </p>
         </div>
       </section>
 
@@ -239,15 +276,22 @@ export default function RevenueLeakageScreen() {
           </div>
         </div>
 
-        {/* Top 5 Neglected Opportunities */}
+        {/* Top Neglected Opportunities */}
         <div className="lg:col-span-3 bg-surface border border-border rounded-[var(--radius-card)] p-6">
-          <div className="flex items-center justify-between gap-2 mb-4">
+          <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
             <div>
-              <h2 className="text-base font-semibold text-ink">
-                Top {topOpportunities.length} neglected opportunities
-              </h2>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base font-semibold text-ink">
+                  Top {topOpportunities.length} neglected opportunities
+                </h2>
+                {selectedCategory !== 'all' && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-brand-soft text-brand border border-brand/20">
+                    {LEAKAGE_CATEGORY_LABELS[selectedCategory]}
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-ink-subtle mt-0.5">
-                Highest-value leads and estimates waiting on follow-up
+                Highest-value leads and estimates waiting on follow-up — select a row to inspect details
               </p>
             </div>
             <Link
@@ -262,35 +306,81 @@ export default function RevenueLeakageScreen() {
           <div className="divide-y divide-border">
             {topOpportunities.map((item) => {
               const meta = CATEGORY_META[item.leakageCategory];
+              const isExpanded = expandedId === item.id;
+              const hasScenario = scenarioIds.has(item.id);
               return (
-                <div
-                  key={item.id}
-                  className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium text-sm text-ink">
-                        {item.customerName}
-                      </span>
-                      <span className="text-xs text-ink-subtle">
-                        {item.neighborhood}
-                      </span>
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${meta.badgeClass}`}
-                      >
-                        {LEAKAGE_CATEGORY_LABELS[item.leakageCategory]}
-                      </span>
+                <div key={item.id} className="py-3.5 first:pt-0 last:pb-0">
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    onClick={() =>
+                      setExpandedId((prev) => (prev === item.id ? null : item.id))
+                    }
+                    className="w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2 group"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-medium text-sm text-ink group-hover:text-brand transition-colors">
+                          {item.customerName}
+                        </span>
+                        <span className="text-xs text-ink-subtle">
+                          {item.neighborhood}
+                        </span>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${meta.badgeClass}`}
+                        >
+                          {LEAKAGE_CATEGORY_LABELS[item.leakageCategory]}
+                        </span>
+                      </div>
+                      <p className="text-xs text-ink-muted mt-1">
+                        {item.serviceType} · {item.daysSinceLastFollowUp} days without follow-up
+                      </p>
                     </div>
-                    <p className="text-xs text-ink-muted mt-1">
-                      {item.serviceType} · {item.daysSinceLastFollowUp} days without follow-up
-                    </p>
-                  </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                    <span className="font-mono tabular-nums font-semibold text-sm text-ink">
-                      {formatCurrency(item.estimatedValue)}
-                    </span>
-                  </div>
+                    <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                      <span className="font-mono tabular-nums font-semibold text-sm text-ink">
+                        {formatCurrency(item.estimatedValue)}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-ink-subtle transition-transform ${
+                          isExpanded ? 'rotate-180' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </button>
+
+                  {isExpanded && (
+                    <div className="mt-2.5 p-3 rounded-lg bg-surface-subtle border border-border text-xs text-ink-muted space-y-1.5">
+                      <p>
+                        <strong className="text-ink font-medium">Source:</strong>{' '}
+                        {item.source} ·{' '}
+                        <strong className="text-ink font-medium">First reply:</strong>{' '}
+                        {item.firstResponseMinutes != null
+                          ? `${item.firstResponseMinutes} min`
+                          : 'No reply logged'}
+                      </p>
+                      <p>{item.notes}</p>
+                      <div className="pt-1 flex items-center gap-4 flex-wrap">
+                        <Link
+                          to="/pipeline"
+                          className="font-medium text-brand hover:underline inline-flex items-center gap-1"
+                        >
+                          <span>View in pipeline</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
+                        {hasScenario && (
+                          <Link
+                            to={`/timeline?customer=${item.id}`}
+                            className="font-medium text-copper hover:underline inline-flex items-center gap-1"
+                          >
+                            <span>Replay automation story</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}

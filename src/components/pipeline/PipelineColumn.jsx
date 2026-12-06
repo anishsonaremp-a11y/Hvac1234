@@ -22,9 +22,13 @@ export default function PipelineColumn({ stage }) {
       </header>
 
       <div className="space-y-3 flex-1">
-        {stage.items.map((lead) => (
-          <PipelineCard key={lead.id} lead={lead} />
-        ))}
+        {stage.items.length === 0 ? (
+          <p className="text-xs text-ink-subtle text-center py-6 px-2 border border-dashed border-border rounded-lg">
+            No matching leads
+          </p>
+        ) : (
+          stage.items.map((lead) => <PipelineCard key={lead.id} lead={lead} />)
+        )}
       </div>
     </section>
   );

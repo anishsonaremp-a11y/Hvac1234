@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -10,6 +11,7 @@ import {
   Pie,
   Cell,
 } from 'recharts';
+import { formatCurrency, getLeadsByWeek } from '../../data/demo-data';
 
 const SOURCE_COLORS = [
   '#1e3a5f',
@@ -21,15 +23,29 @@ const SOURCE_COLORS = [
 ];
 
 export default function ReportCharts({ leadsByWeek, leadSources }) {
+  const [selectedWeek, setSelectedWeek] = useState(null);
+  const weekLeads = selectedWeek ? getLeadsByWeek(selectedWeek) : [];
+
   return (
     <section className="grid grid-cols-1 lg:grid-cols-5 gap-6">
       {/* Leads by Week Bar Chart */}
       <div className="lg:col-span-3 bg-surface border border-border rounded-[var(--radius-card)] p-6">
-        <div className="mb-4">
-          <h2 className="text-base font-semibold text-ink">Leads by week</h2>
-          <p className="text-xs text-ink-subtle mt-0.5">
-            Weekly inquiry volume across the sample month
-          </p>
+        <div className="mb-4 flex items-start justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-ink">Leads by week</h2>
+            <p className="text-xs text-ink-subtle mt-0.5">
+              Weekly inquiry volume — select a week to inspect those leads
+            </p>
+          </div>
+          {selectedWeek && (
+            <button
+              type="button"
+              onClick={() => setSelectedWeek(null)}
+              className="text-xs font-medium text-brand hover:underline shrink-0"
+            >
+              Clear
+            </button>
+          )}
         </div>
         <div
           className="h-[250px]"
@@ -75,6 +91,53 @@ export default function ReportCharts({ leadsByWeek, leadSources }) {
             </BarChart>
           </ResponsiveContainer>
         </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Inspect leads by week">
+          {leadsByWeek.map((w) => {
+            const active = selectedWeek === w.week;
+            return (
+              <button
+                key={w.week}
+                type="button"
+                aria-pressed={active}
+                onClick={() =>
+                  setSelectedWeek((prev) => (prev === w.week ? null : w.week))
+                }
+                className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-brand text-white'
+                    : 'bg-surface-subtle text-ink-muted hover:text-ink border border-border'
+                }`}
+              >
+                {w.week} ({w.leads})
+              </button>
+            );
+          })}
+        </div>
+
+        {selectedWeek && (
+          <div className="mt-3 pt-3 border-t border-border">
+            <p className="text-xs font-semibold text-ink mb-2">
+              Leads from {selectedWeek} ({weekLeads.length})
+            </p>
+            <ul className="space-y-1.5">
+              {weekLeads.map((lead) => (
+                <li
+                  key={lead.id}
+                  className="flex items-center justify-between gap-2 text-xs py-1 border-b border-border/60 last:border-b-0"
+                >
+                  <span className="text-ink truncate">
+                    {lead.customerName}{' '}
+                    <span className="text-ink-subtle">· {lead.source}</span>
+                  </span>
+                  <span className="font-mono tabular-nums font-medium text-ink shrink-0">
+                    {formatCurrency(lead.estimatedValue)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       {/* Lead Sources Donut Chart */}
@@ -141,6 +204,53 @@ export default function ReportCharts({ leadsByWeek, leadSources }) {
             </div>
           ))}
         </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Inspect leads by week">
+          {leadsByWeek.map((w) => {
+            const active = selectedWeek === w.week;
+            return (
+              <button
+                key={w.week}
+                type="button"
+                aria-pressed={active}
+                onClick={() =>
+                  setSelectedWeek((prev) => (prev === w.week ? null : w.week))
+                }
+                className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-brand text-white'
+                    : 'bg-surface-subtle text-ink-muted hover:text-ink border border-border'
+                }`}
+              >
+                {w.week} ({w.leads})
+              </button>
+            );
+          })}
+        </div>
+
+        {selectedWeek && (
+          <div className="mt-3 pt-3 border-t border-border">
+            <p className="text-xs font-semibold text-ink mb-2">
+              Leads from {selectedWeek} ({weekLeads.length})
+            </p>
+            <ul className="space-y-1.5">
+              {weekLeads.map((lead) => (
+                <li
+                  key={lead.id}
+                  className="flex items-center justify-between gap-2 text-xs py-1 border-b border-border/60 last:border-b-0"
+                >
+                  <span className="text-ink truncate">
+                    {lead.customerName}{' '}
+                    <span className="text-ink-subtle">· {lead.source}</span>
+                  </span>
+                  <span className="font-mono tabular-nums font-medium text-ink shrink-0">
+                    {formatCurrency(lead.estimatedValue)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </section>
   );

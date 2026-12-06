@@ -463,6 +463,138 @@ export const PHONE_SMS_SCRIPT = [
   },
 ];
 
+export const CUSTOMER_SCENARIOS = [
+  {
+    id: 'LD-101',
+    label: 'Missed call text-back',
+    summary: 'After-hours missed call converted into a $6,400 won replacement.',
+    steps: FEATURED_TIMELINE,
+    messages: PHONE_SMS_SCRIPT,
+  },
+  {
+    id: 'LD-102',
+    label: 'After-hours web form',
+    summary: 'Evening heat pump inquiry acknowledged within 1 minute.',
+    steps: [
+      {
+        step: 1,
+        time: 'Day 1 · 8:14 PM',
+        channel: 'Web Form',
+        title: 'Evening web inquiry received',
+        detail: 'Patricia Morales submitted a 4-ton heat pump request in Scottsdale.',
+      },
+      {
+        step: 2,
+        time: 'Day 1 · 8:15 PM',
+        channel: 'Auto-SMS',
+        title: 'Instant confirmation text sent',
+        detail: 'Automated reply confirmed receipt and shared next-day morning windows.',
+      },
+      {
+        step: 3,
+        time: 'Day 1 · 8:19 PM',
+        channel: 'Booking',
+        title: 'Customer picked 9:00 AM slot',
+        detail: 'Booked on-site load check without waiting for office hours.',
+      },
+      {
+        step: 4,
+        time: 'Day 2 · 8:00 AM',
+        channel: 'Reminder',
+        title: 'Morning dispatch reminder sent',
+        detail: 'Confirmed technician arrival window 1 hour ahead.',
+      },
+    ],
+    messages: [
+      {
+        id: 'pm-1',
+        sender: 'system',
+        time: '8:15 PM',
+        text: 'Hi Patricia, thanks for contacting Desert Air HVAC about a 4-ton heat pump in Scottsdale. Would 9:00 AM or 1:00 PM tomorrow work for a free estimate?',
+      },
+      {
+        id: 'pm-2',
+        sender: 'customer',
+        time: '8:18 PM',
+        text: '9:00 AM tomorrow works great. Do you need access to the attic?',
+      },
+      {
+        id: 'pm-3',
+        sender: 'system',
+        time: '8:19 PM',
+        text: 'Yes, brief attic access helps us size the air handler. You are confirmed for 9:00 AM.',
+      },
+      {
+        id: 'pm-4',
+        sender: 'system',
+        time: '8:00 AM',
+        text: 'Reminder: Your Desert Air HVAC tech is on track for 9:00 AM today.',
+      },
+    ],
+  },
+  {
+    id: 'LD-104',
+    label: 'No-show reschedule',
+    summary: 'Missed Tuesday dispatch window rebooked via automated text.',
+    steps: [
+      {
+        step: 1,
+        time: 'Day 1 · 10:15 AM',
+        channel: 'No-Show',
+        title: 'Missed Tuesday dispatch window',
+        detail: 'Angela Chen was unavailable when the tech arrived in Biltmore.',
+      },
+      {
+        step: 2,
+        time: 'Day 1 · 10:20 AM',
+        channel: 'Auto-SMS',
+        title: 'Same-day reschedule text sent',
+        detail: 'Friendly check-in offered two open slots later in the week.',
+      },
+      {
+        step: 3,
+        time: 'Day 1 · 11:05 AM',
+        channel: 'Booking',
+        title: 'Thursday afternoon confirmed',
+        detail: 'Customer replied to lock in Thursday 2:00 PM for the dual-zone mini-split quote.',
+      },
+      {
+        step: 4,
+        time: 'Day 3 · 1:00 PM',
+        channel: 'Reminder',
+        title: 'On-the-way text sent',
+        detail: 'Confirmed homeowner was ready 1 hour before arrival.',
+      },
+    ],
+    messages: [
+      {
+        id: 'ac-1',
+        sender: 'system',
+        time: '10:20 AM',
+        text: 'Hi Angela, we missed you at your 10:00 AM window in Biltmore. Want us to hold Thursday at 2:00 PM or Friday at 9:30 AM instead?',
+      },
+      {
+        id: 'ac-2',
+        sender: 'customer',
+        time: '11:02 AM',
+        text: 'Sorry about that! Thursday at 2:00 PM works.',
+      },
+      {
+        id: 'ac-3',
+        sender: 'system',
+        time: '11:05 AM',
+        text: 'All set for Thursday at 2:00 PM for your dual-zone mini-split estimate.',
+      },
+      {
+        id: 'ac-4',
+        sender: 'system',
+        time: '1:00 PM',
+        text: 'Quick reminder: Desert Air HVAC will be at your Biltmore home around 2:00 PM today.',
+      },
+    ],
+  },
+];
+
 /**
  * Pure selector functions — all UI numbers are computed here from LEADS & ESTIMATES.
  */
@@ -504,10 +636,18 @@ export function getLeakageSummary() {
   };
 }
 
-export function getTopNeglectedOpportunities(limit = 5) {
-  return [...getLeakageRecords()]
+export function getTopNeglectedOpportunities(limit = 5, category = 'all') {
+  const records =
+    category === 'all'
+      ? getLeakageRecords()
+      : getLeakageRecords().filter((item) => item.leakageCategory === category);
+  return [...records]
     .sort((a, b) => b.estimatedValue - a.estimatedValue)
     .slice(0, limit);
+}
+
+export function getLeadSourcesList() {
+  return [...new Set(LEADS.map((lead) => lead.source))].sort();
 }
 
 export function getOverallMetrics() {
@@ -535,14 +675,19 @@ export function getOverallMetrics() {
   };
 }
 
-export function getPipelineColumns() {
+export function getPipelineColumns({ followUp = 'all', source = 'all' } = {}) {
   return PIPELINE_STAGES.map((stage) => {
-    const items = LEADS.filter((lead) => lead.pipelineStage === stage.key).map(
-      (lead) => ({
-        ...lead,
-        needsFollowUp: lead.leakageCategory !== null,
-      })
-    );
+    const items = LEADS.filter((lead) => {
+      if (lead.pipelineStage !== stage.key) return false;
+      const needsFollowUp = lead.leakageCategory !== null;
+      if (followUp === 'needs_follow_up' && !needsFollowUp) return false;
+      if (followUp === 'followed_up' && needsFollowUp) return false;
+      if (source !== 'all' && lead.source !== source) return false;
+      return true;
+    }).map((lead) => ({
+      ...lead,
+      needsFollowUp: lead.leakageCategory !== null,
+    }));
     const totalValue = items.reduce((sum, item) => sum + item.estimatedValue, 0);
     return {
       ...stage,
@@ -551,6 +696,30 @@ export function getPipelineColumns() {
       items,
     };
   });
+}
+
+export function getLeadsByOutcome(outcome) {
+  const filtered = LEADS.filter((lead) => {
+    if (outcome === 'won') return lead.status === 'won';
+    if (outcome === 'lost') return lead.status === 'lost';
+    return lead.status !== 'won' && lead.status !== 'lost';
+  });
+  return [...filtered].sort((a, b) => b.estimatedValue - a.estimatedValue);
+}
+
+export const REPORT_WEEK_BUCKETS = [
+  { label: 'Sep 1–7', start: '2026-09-01', end: '2026-09-07' },
+  { label: 'Sep 8–14', start: '2026-09-08', end: '2026-09-14' },
+  { label: 'Sep 15–21', start: '2026-09-15', end: '2026-09-21' },
+  { label: 'Sep 22–30', start: '2026-09-22', end: '2026-09-30' },
+];
+
+export function getLeadsByWeek(weekLabel) {
+  const bucket = REPORT_WEEK_BUCKETS.find((b) => b.label === weekLabel);
+  if (!bucket) return [];
+  return LEADS.filter(
+    (l) => l.createdAt >= bucket.start && l.createdAt <= bucket.end
+  );
 }
 
 export function getMonthlyReportData() {

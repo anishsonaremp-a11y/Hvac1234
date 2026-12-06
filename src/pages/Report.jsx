@@ -45,7 +45,7 @@ export default function Report() {
         >
           <button
             type="button"
-            onClick={() => setShowDemoTooltip((prev) => !prev)}
+            onClick={() => setShowDemoTooltip(true)}
             onFocus={() => setShowDemoTooltip(true)}
             onBlur={() => setShowDemoTooltip(false)}
             title="Demo only"

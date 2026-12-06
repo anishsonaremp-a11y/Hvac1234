@@ -21,6 +21,10 @@ pnpm-debug.log*
 # Vercel
 .vercel
 
+# Playwright
+playwright-report/
+test-results/
+
 # Editor & OS files
 .vscode/*
 !.vscode/extensions.json

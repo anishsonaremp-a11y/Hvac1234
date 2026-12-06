@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Play, RotateCcw } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Play, RotateCcw, StepForward } from 'lucide-react';
 import {
   COMPANY,
+  CUSTOMER_SCENARIOS,
   FEATURED_CUSTOMER_ID,
-  FEATURED_TIMELINE,
   LEADS,
-  PHONE_SMS_SCRIPT,
+  formatCurrency,
 } from '../data/demo-data';
 import TimelineList from '../components/timeline/TimelineList';
 import PhoneMockup from '../components/timeline/PhoneMockup';
@@ -56,21 +57,55 @@ export default function Timeline() {
     document.title = `Customer Automation Timeline — ${COMPANY.name}`;
   }, []);
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedId = searchParams.get('customer');
+  const initialScenarioId = CUSTOMER_SCENARIOS.some((s) => s.id === requestedId)
+    ? requestedId
+    : FEATURED_CUSTOMER_ID;
+
+  const [selectedScenarioId, setSelectedScenarioId] = useState(initialScenarioId);
   const reducedMotion = usePrefersReducedMotion();
   const [revealedCount, setRevealedCount] = useState(0);
+  const [selectedStepIndex, setSelectedStepIndex] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
 
-  const featuredCustomer = useMemo(
-    () => LEADS.find((lead) => lead.id === FEATURED_CUSTOMER_ID) || null,
-    []
+  useEffect(() => {
+    if (requestedId && CUSTOMER_SCENARIOS.some((s) => s.id === requestedId)) {
+      setSelectedScenarioId(requestedId);
+      setIsPlaying(false);
+      setRevealedCount(0);
+      setSelectedStepIndex(null);
+    }
+  }, [requestedId]);
+
+  const activeScenario = useMemo(
+    () =>
+      CUSTOMER_SCENARIOS.find((s) => s.id === selectedScenarioId) ||
+      CUSTOMER_SCENARIOS[0],
+    [selectedScenarioId]
   );
 
-  const totalSteps = FEATURED_TIMELINE.length;
-  const activeIndex = revealedCount > 0 ? revealedCount - 1 : -1;
+  const featuredCustomer = useMemo(
+    () => LEADS.find((lead) => lead.id === activeScenario.id) || null,
+    [activeScenario.id]
+  );
+
+  const steps = activeScenario.steps;
+  const messages = activeScenario.messages;
+  const totalSteps = steps.length;
+  const activeIndex =
+    selectedStepIndex != null && selectedStepIndex < revealedCount
+      ? selectedStepIndex
+      : revealedCount > 0
+      ? revealedCount - 1
+      : -1;
+
+  const messageStepCount =
+    activeIndex >= 0 ? activeIndex + 1 : revealedCount;
 
   const visibleMessages = useMemo(
-    () => getVisibleMessages(FEATURED_TIMELINE, revealedCount, PHONE_SMS_SCRIPT),
-    [revealedCount]
+    () => getVisibleMessages(steps, messageStepCount, messages),
+    [steps, messageStepCount, messages]
   );
 
   useEffect(() => {
@@ -96,6 +131,7 @@ export default function Timeline() {
 
   function handlePlay() {
     if (isPlaying || totalSteps === 0) return;
+    setSelectedStepIndex(null);
 
     if (reducedMotion) {
       setIsPlaying(false);
@@ -111,9 +147,24 @@ export default function Timeline() {
     setIsPlaying(true);
   }
 
+  function handleNextStep() {
+    if (isPlaying || revealedCount >= totalSteps) return;
+    setSelectedStepIndex(null);
+    setRevealedCount((prev) => Math.min(prev + 1, totalSteps));
+  }
+
   function handleReset() {
     setIsPlaying(false);
+    setSelectedStepIndex(null);
     setRevealedCount(0);
+  }
+
+  function handleSelectScenario(id) {
+    setIsPlaying(false);
+    setSelectedStepIndex(null);
+    setRevealedCount(0);
+    setSelectedScenarioId(id);
+    setSearchParams(id === FEATURED_CUSTOMER_ID ? {} : { customer: id });
   }
 
   const responseSummary =
@@ -157,7 +208,7 @@ export default function Timeline() {
         </div>
 
         {/* Playback Controls */}
-        <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto shrink-0">
           <button
             type="button"
             onClick={handlePlay}
@@ -170,6 +221,16 @@ export default function Timeline() {
 
           <button
             type="button"
+            onClick={handleNextStep}
+            disabled={isPlaying || revealedCount >= totalSteps}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap bg-surface border border-border-strong text-ink hover:bg-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            <StepForward className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
+            <span>Next step</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleReset}
             disabled={revealedCount === 0 && !isPlaying}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap bg-surface border border-border-strong text-ink hover:bg-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -178,6 +239,38 @@ export default function Timeline() {
             <span>Reset</span>
           </button>
         </div>
+      </div>
+
+      {/* Scenario Switcher */}
+      <div
+        className="bg-surface border border-border rounded-[var(--radius-card)] p-3 flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Sample customer scenarios"
+      >
+        <span className="text-xs font-medium text-ink-subtle px-1">
+          Sample story:
+        </span>
+        {CUSTOMER_SCENARIOS.map((scenario) => {
+          const customer = LEADS.find((l) => l.id === scenario.id);
+          const isSelected = scenario.id === activeScenario.id;
+          return (
+            <button
+              key={scenario.id}
+              type="button"
+              aria-pressed={isSelected}
+              onClick={() => handleSelectScenario(scenario.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                isSelected
+                  ? 'bg-brand text-white'
+                  : 'bg-surface-subtle text-ink-muted hover:text-ink border border-border'
+              }`}
+            >
+              {customer ? `${customer.customerName} · ` : ''}
+              {scenario.label}
+              {customer ? ` (${formatCurrency(customer.estimatedValue)})` : ''}
+            </button>
+          );
+        })}
       </div>
 
       {/* Two-Column Layout on Desktop, Stacked on Mobile */}
@@ -197,10 +290,14 @@ export default function Timeline() {
           </div>
 
           <TimelineList
-            steps={FEATURED_TIMELINE}
+            steps={steps}
             revealedCount={revealedCount}
             activeIndex={activeIndex}
             reducedMotion={reducedMotion}
+            onSelectStep={(idx) => {
+              setIsPlaying(false);
+              setSelectedStepIndex(idx);
+            }}
           />
         </section>
 

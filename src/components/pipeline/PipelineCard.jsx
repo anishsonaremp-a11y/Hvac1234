@@ -1,9 +1,18 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
-import { FEATURED_CUSTOMER_ID, formatCurrency } from '../../data/demo-data';
+import {
+  CUSTOMER_SCENARIOS,
+  FEATURED_CUSTOMER_ID,
+  formatCurrency,
+} from '../../data/demo-data';
+
+const SCENARIO_IDS = new Set(CUSTOMER_SCENARIOS.map((s) => s.id));
 
 export default function PipelineCard({ lead }) {
+  const [expanded, setExpanded] = useState(false);
   const isFeatured = lead.id === FEATURED_CUSTOMER_ID;
+  const hasScenario = SCENARIO_IDS.has(lead.id);
 
   const badge = lead.needsFollowUp
     ? {
@@ -20,7 +29,7 @@ export default function PipelineCard({ lead }) {
       className={`bg-surface rounded-lg p-3 border transition-colors ${
         isFeatured
           ? 'border-copper ring-1 ring-copper/25 hover:bg-copper-soft/30'
-          : 'border-border'
+          : 'border-border hover:border-border-strong'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -48,6 +57,24 @@ export default function PipelineCard({ lead }) {
         </span>
       </div>
 
+      {!isFeatured && expanded && (
+        <div className="mt-3 pt-2.5 border-t border-border text-xs text-ink-muted space-y-1.5">
+          <p className="font-medium text-ink">{lead.serviceType}</p>
+          <p>{lead.neighborhood} · {lead.daysSinceLastFollowUp}d since follow-up</p>
+          <p className="leading-snug">{lead.notes}</p>
+          {hasScenario && (
+            <Link
+              to={`/timeline?customer=${lead.id}`}
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline pt-1"
+            >
+              <span>Replay automation story</span>
+              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+            </Link>
+          )}
+        </div>
+      )}
+
       {isFeatured && (
         <div className="mt-3 pt-2.5 border-t border-border flex items-center justify-between gap-2 text-xs font-medium text-copper">
           <span>Featured customer timeline</span>
@@ -65,5 +92,14 @@ export default function PipelineCard({ lead }) {
     );
   }
 
-  return cardBody;
+  return (
+    <button
+      type="button"
+      aria-expanded={expanded}
+      onClick={() => setExpanded((prev) => !prev)}
+      className="block w-full text-left rounded-lg"
+    >
+      {cardBody}
+    </button>
+  );
 }
